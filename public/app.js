@@ -1,7 +1,15 @@
 import { getTodos, addTodo, updateTodo, deleteTodo } from './api.js';
+import { applyView, getCategories } from './view.js';
 
 const PRIORITY_LABELS = { high: 'גבוהה', medium: 'בינונית', low: 'נמוכה' };
 const CATEGORY_LABELS = { personal: 'אישי', work: 'עבודה', home: 'בית', study: 'לימודים' };
+
+// Text for the sort direction button, per sort field: [ascending, descending]
+const DIRECTION_LABELS = {
+  createdAt: ['הישנות קודם', 'החדשות קודם'],
+  dueDate: ['המוקדם קודם', 'המאוחר קודם'],
+  priority: ['גבוהה קודם', 'נמוכה קודם'],
+};
 
 const listEl = document.getElementById('todo-list');
 const statusEl = document.getElementById('status');
@@ -10,7 +18,24 @@ const formEl = document.getElementById('add-form');
 const formErrorEl = document.getElementById('form-error');
 const titleInput = document.getElementById('new-title');
 
+const toolbarEl = document.getElementById('toolbar');
+const searchEl = document.getElementById('filter-search');
+const statusFilterEl = document.getElementById('filter-status');
+const categoryFilterEl = document.getElementById('filter-category');
+const sortByEl = document.getElementById('sort-by');
+const sortDirectionEl = document.getElementById('sort-direction');
+const matchCountEl = document.getElementById('match-count');
+
 let todos = [];
+
+// Current filter and sort choices. Changing them never touches `todos`.
+const view = {
+  status: 'all',
+  category: 'all',
+  search: '',
+  sortBy: 'createdAt',
+  direction: 'desc',
+};
 
 // ---------- Status messages ----------
 
@@ -62,15 +87,100 @@ function render() {
     ? `${todos.length} משימות · ${doneCount} הושלמו`
     : '';
 
-  listEl.replaceChildren(...todos.map(renderCard));
+  updateCategoryOptions();
+  updateSortButton();
 
-  if (todos.length === 0 && !statusEl.textContent) {
-    const empty = document.createElement('li');
-    empty.className = 'empty';
-    empty.textContent = 'אין משימות. אפשר להוסיף אחת למעלה.';
-    listEl.append(empty);
+  const visible = applyView(todos, view);
+  updateMatchCount(visible.length);
+  listEl.replaceChildren(...visible.map(renderCard));
+
+  if (visible.length === 0 && !statusEl.textContent) {
+    listEl.append(renderEmpty());
   }
 }
+
+function updateMatchCount(count) {
+  matchCountEl.textContent = `${count} מתוך ${todos.length}`;
+}
+
+function renderEmpty() {
+  const empty = document.createElement('li');
+  empty.className = 'empty';
+
+  if (todos.length === 0) {
+    empty.textContent = 'אין משימות. אפשר להוסיף אחת למעלה.';
+    return empty;
+  }
+
+  empty.append('אין משימות שמתאימות לסינון. ');
+  const clear = document.createElement('button');
+  clear.type = 'button';
+  clear.className = 'btn btn-small';
+  clear.textContent = 'ניקוי הסינון';
+  clear.addEventListener('click', clearFilters);
+  empty.append(clear);
+  return empty;
+}
+
+// ---------- Toolbar ----------
+
+function updateCategoryOptions() {
+  const categories = getCategories(todos);
+  // If the chosen category no longer exists, go back to "all".
+  if (view.category !== 'all' && !categories.includes(view.category)) {
+    view.category = 'all';
+  }
+
+  const options = [new Option('הכול', 'all')];
+  for (const category of categories) {
+    options.push(new Option(CATEGORY_LABELS[category] ?? category, category));
+  }
+  categoryFilterEl.replaceChildren(...options);
+  categoryFilterEl.value = view.category;
+}
+
+function updateSortButton() {
+  const [ascLabel, descLabel] = DIRECTION_LABELS[view.sortBy];
+  const ascending = view.direction === 'asc';
+  sortDirectionEl.textContent = `${ascending ? '↑' : '↓'} ${ascending ? ascLabel : descLabel}`;
+  sortDirectionEl.setAttribute('aria-label', `כיוון המיון: ${ascending ? ascLabel : descLabel}. לחיצה להחלפה`);
+}
+
+function clearFilters() {
+  view.status = 'all';
+  view.category = 'all';
+  view.search = '';
+  statusFilterEl.value = 'all';
+  searchEl.value = '';
+  render();
+}
+
+searchEl.addEventListener('input', () => {
+  view.search = searchEl.value;
+  render();
+});
+
+statusFilterEl.addEventListener('change', () => {
+  view.status = statusFilterEl.value;
+  render();
+});
+
+categoryFilterEl.addEventListener('change', () => {
+  view.category = categoryFilterEl.value;
+  render();
+});
+
+sortByEl.addEventListener('change', () => {
+  view.sortBy = sortByEl.value;
+  // Start each sort field in its most useful direction.
+  view.direction = view.sortBy === 'createdAt' ? 'desc' : 'asc';
+  render();
+});
+
+sortDirectionEl.addEventListener('click', () => {
+  view.direction = view.direction === 'asc' ? 'desc' : 'asc';
+  render();
+});
 
 function renderCard(todo) {
   const li = document.createElement('li');
@@ -163,11 +273,13 @@ function askToDelete(todo, actions) {
 
 async function loadTodos() {
   showLoading();
+  toolbarEl.hidden = true;
   listEl.replaceChildren();
   summaryEl.textContent = '';
   try {
     todos = await getTodos();
     clearStatus();
+    toolbarEl.hidden = false;
     render();
   } catch (err) {
     showError(err.message, loadTodos);

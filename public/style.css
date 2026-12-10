@@ -129,6 +129,52 @@ select {
   font-size: 0.9rem;
 }
 
+/* ---------- Toolbar: filter and sort ---------- */
+
+.toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.7fr);
+  gap: 10px 12px;
+  align-items: end;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.toolbar[hidden] {
+  display: none;
+}
+
+.field-search {
+  grid-column: 1 / -1;
+}
+
+.sort-control {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+}
+
+.sort-control select {
+  flex: 1;
+}
+
+.btn-icon {
+  flex: none;
+  padding: 6px 10px;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.match-count {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
 /* ---------- Buttons ---------- */
 
 .btn {
@@ -357,6 +403,15 @@ select {
   }
 
   .add-form .btn-primary {
+    grid-column: 1 / -1;
+  }
+
+  .toolbar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 12px;
+  }
+
+  .field-sort {
     grid-column: 1 / -1;
   }
 
