@@ -11,6 +11,7 @@ const todos = JSON.parse(
 
 const app = express();
 app.use(express.json());
+app.use(express.static(path.join(__dirname, 'public')));
 
 const UPDATABLE_FIELDS = ['title', 'done', 'priority', 'category', 'dueDate'];
 
