@@ -1,5 +1,7 @@
 import { getTodos, addTodo, updateTodo, deleteTodo } from './api.js';
-import { applyView, getCategories } from './view.js';
+import { applyView, getCategories, paginate } from './view.js';
+
+const PAGE_SIZE = 10;
 
 const PRIORITY_LABELS = { high: 'גבוהה', medium: 'בינונית', low: 'נמוכה' };
 const CATEGORY_LABELS = { personal: 'אישי', work: 'עבודה', home: 'בית', study: 'לימודים' };
@@ -26,7 +28,16 @@ const sortByEl = document.getElementById('sort-by');
 const sortDirectionEl = document.getElementById('sort-direction');
 const matchCountEl = document.getElementById('match-count');
 
+const pagerEl = document.getElementById('pager');
+const pagerPrevEl = document.getElementById('pager-prev');
+const pagerNextEl = document.getElementById('pager-next');
+const pagerPagesEl = document.getElementById('pager-pages');
+const pagerInfoEl = document.getElementById('pager-info');
+
 let todos = [];
+
+// Current page (1-based). render() corrects it when it falls out of range.
+let currentPage = 1;
 
 // Current filter and sort choices. Changing them never touches `todos`.
 const view = {
@@ -92,12 +103,66 @@ function render() {
 
   const visible = applyView(todos, view);
   updateMatchCount(visible.length);
-  listEl.replaceChildren(...visible.map(renderCard));
+
+  // If the current page became empty (e.g. after a delete), paginate() moves
+  // it back to the last page that still has items.
+  const { items, page, totalPages } = paginate(visible, currentPage, PAGE_SIZE);
+  currentPage = page;
+
+  listEl.replaceChildren(...items.map(renderCard));
 
   if (visible.length === 0 && !statusEl.textContent) {
     listEl.append(renderEmpty());
   }
+
+  renderPager(visible.length > 0, totalPages);
 }
+
+// ---------- Pager ----------
+
+function renderPager(show, totalPages) {
+  pagerEl.hidden = !show;
+  if (!show) return;
+
+  const pagerHadFocus = pagerEl.contains(document.activeElement);
+
+  pagerPrevEl.disabled = currentPage === 1;
+  pagerNextEl.disabled = currentPage === totalPages;
+
+  const buttons = [];
+  for (let n = 1; n <= totalPages; n++) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn pager-page' + (n === currentPage ? ' is-current' : '');
+    button.textContent = String(n);
+    button.setAttribute('aria-label', `עמוד ${n}`);
+    if (n === currentPage) button.setAttribute('aria-current', 'page');
+    button.addEventListener('click', () => goToPage(n));
+    buttons.push(button);
+  }
+  pagerPagesEl.replaceChildren(...buttons);
+
+  pagerInfoEl.textContent = `עמוד ${currentPage} מתוך ${totalPages}`;
+
+  // Keep keyboard focus in the pager after it is rebuilt.
+  if (pagerHadFocus && (document.activeElement === document.body || !pagerEl.contains(document.activeElement))) {
+    const target = pagerPagesEl.querySelector('.is-current');
+    target?.focus();
+  }
+}
+
+function goToPage(n) {
+  if (n === currentPage) return;
+  currentPage = n;
+  render();
+  // Bring the top of the list into view if it scrolled away.
+  if (toolbarEl.getBoundingClientRect().top < 0) {
+    toolbarEl.scrollIntoView({ block: 'start' });
+  }
+}
+
+pagerPrevEl.addEventListener('click', () => goToPage(currentPage - 1));
+pagerNextEl.addEventListener('click', () => goToPage(currentPage + 1));
 
 function updateMatchCount(count) {
   matchCountEl.textContent = `${count} מתוך ${todos.length}`;
@@ -146,40 +211,46 @@ function updateSortButton() {
   sortDirectionEl.setAttribute('aria-label', `כיוון המיון: ${ascending ? ascLabel : descLabel}. לחיצה להחלפה`);
 }
 
+// Any change to filters, search or sort starts again from page 1.
+function changeView() {
+  currentPage = 1;
+  render();
+}
+
 function clearFilters() {
   view.status = 'all';
   view.category = 'all';
   view.search = '';
   statusFilterEl.value = 'all';
   searchEl.value = '';
-  render();
+  changeView();
 }
 
 searchEl.addEventListener('input', () => {
   view.search = searchEl.value;
-  render();
+  changeView();
 });
 
 statusFilterEl.addEventListener('change', () => {
   view.status = statusFilterEl.value;
-  render();
+  changeView();
 });
 
 categoryFilterEl.addEventListener('change', () => {
   view.category = categoryFilterEl.value;
-  render();
+  changeView();
 });
 
 sortByEl.addEventListener('change', () => {
   view.sortBy = sortByEl.value;
   // Start each sort field in its most useful direction.
   view.direction = view.sortBy === 'createdAt' ? 'desc' : 'asc';
-  render();
+  changeView();
 });
 
 sortDirectionEl.addEventListener('click', () => {
   view.direction = view.direction === 'asc' ? 'desc' : 'asc';
-  render();
+  changeView();
 });
 
 function renderCard(todo) {
@@ -274,6 +345,7 @@ function askToDelete(todo, actions) {
 async function loadTodos() {
   showLoading();
   toolbarEl.hidden = true;
+  pagerEl.hidden = true;
   listEl.replaceChildren();
   summaryEl.textContent = '';
   try {

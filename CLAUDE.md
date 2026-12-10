@@ -9,4 +9,4 @@ A small REST API for todos, built with Node.js and Express. Start it with `npm s
 - All routes are under `/api/todos`.
 - **Front end:** plain HTML, CSS and JavaScript in `public/`, served by the same server with `express.static`. No framework and no build step.
 - **The page reaches the server only through `public/api.js`.** Other front-end files never call `fetch` directly.
-- **Filtering and sorting happen in the browser** in `public/view.js`: pure functions that take the list and the current choices and return a new list, never changing the original and never calling the server.
+- **Filtering, sorting and paging happen in the browser** in `public/view.js`: pure functions that take the list and the current choices and return a new list, never changing the original and never calling the server. Paging (10 per page) runs after filtering and sorting.

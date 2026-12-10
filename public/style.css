@@ -376,6 +376,63 @@ select {
   font-weight: 600;
 }
 
+/* ---------- Pager ---------- */
+
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.pager[hidden] {
+  display: none;
+}
+
+.pager-pages {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.pager-btn {
+  padding: 7px 14px;
+}
+
+.pager-page {
+  min-width: 38px;
+  padding: 7px 10px;
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border);
+  font-weight: 500;
+}
+
+.pager-page:hover:not(.is-current) {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.pager-page.is-current {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+  font-weight: 700;
+  cursor: default;
+}
+
+.pager-info {
+  flex-basis: 100%;
+  margin: 2px 0 0;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
 /* Done todos: struck through and dimmed */
 .card.is-done {
   opacity: 0.55;
@@ -413,6 +470,20 @@ select {
 
   .field-sort {
     grid-column: 1 / -1;
+  }
+
+  .pager,
+  .pager-pages {
+    gap: 4px;
+  }
+
+  .pager-btn {
+    padding: 6px 10px;
+  }
+
+  .pager-page {
+    min-width: 32px;
+    padding: 6px 6px;
   }
 
   .card {

@@ -55,6 +55,30 @@ export function applyView(todos, choices) {
   return sortTodos(filterTodos(todos, choices), choices);
 }
 
+/**
+ * Cut one page out of a list. Returns a new array, the original is not changed.
+ * A page number outside the range is moved to the nearest valid page, so a page
+ * that became empty (e.g. after a delete) falls back to the last page.
+ *
+ * @param {Array} list
+ * @param {number} page      1-based page number
+ * @param {number} pageSize  items per page
+ * @returns {{ items: Array, page: number, totalPages: number }}
+ *   totalPages is at least 1, even for an empty list.
+ */
+export function paginate(list, page, pageSize) {
+  const size = Math.max(1, Math.floor(pageSize) || 1);
+  const totalPages = Math.max(1, Math.ceil(list.length / size));
+  const current = Math.min(Math.max(1, Math.floor(page) || 1), totalPages);
+  const start = (current - 1) * size;
+
+  return {
+    items: list.slice(start, start + size),
+    page: current,
+    totalPages,
+  };
+}
+
 /** The distinct categories in the list, in the order they first appear. */
 export function getCategories(todos) {
   return [...new Set(todos.map((t) => t.category).filter(Boolean))];
